@@ -356,7 +356,7 @@
       "source": {
         "source": "github",
         "repo": "ddinkov10/celetis",
-        "ref": "v1.1.0"
+        "ref": "main"
       }
     },
     "googlechrome": {
