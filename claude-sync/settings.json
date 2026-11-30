@@ -44,7 +44,7 @@
     ],
     "defaultMode": "auto"
   },
-  "model": "opus[1m]",
+  "model": "claude-fable-5-2[1m]",
   "hooks": {
     "SessionStart": [
       {
