@@ -38,7 +38,8 @@ jq --arg hook "$HARNESS/web-session-start.sh" '
 "$HARNESS/install-plugins.sh"
 
 # The celetis plugin runs the engine, so the engine takes the ref of the
-# plugin's marketplace. Both stay at the snapshot until the snapshot is rebuilt.
+# plugin's marketplace. The setup script runs only when the snapshot is built,
+# so each session start moves both to the head of that ref.
 install_bun() {
     local version=$1 dest tmp status
     dest=$(command -v bun || echo /usr/local/bin/bun)
@@ -64,7 +65,9 @@ install_celetis() {
     rm -rf "$tmp"
     return $status
 }
-command -v celetis >/dev/null || install_celetis || echo "warning: could not install the celetis engine"
+claude plugin marketplace update celetis </dev/null || echo "warning: could not update marketplace celetis"
+claude plugin update celetis@celetis </dev/null || echo "warning: could not update celetis@celetis"
+install_celetis || echo "warning: could not install the celetis engine"
 
 # A cloud session does not install the plugins that the repo's own settings
 # enable. CLAUDE_PROJECT_DIR is set only when this runs as the hook.
