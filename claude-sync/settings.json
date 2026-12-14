@@ -410,7 +410,8 @@
         "source": "github",
         "repo": "ddinkov10/celetis",
         "ref": "v4.0.0"
-      }
+      },
+      "autoUpdate": false
     },
     "googlechrome": {
       "source": {
