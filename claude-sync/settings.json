@@ -259,6 +259,15 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell|Read|Write|Edit|NotebookEdit|Glob|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(command -v python || command -v python3)\" \"$HOME/.claude/hooks/block-secret-access.py\""
+          }
+        ]
       }
     ],
     "PostToolUse": [
