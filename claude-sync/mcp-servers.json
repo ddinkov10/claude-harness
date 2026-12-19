@@ -1,4 +1,12 @@
 {
+  "firecrawl": {
+    "type": "http",
+    "url": "https://mcp.firecrawl.dev/v2/mcp-oauth"
+  },
+  "grep": {
+    "type": "http",
+    "url": "https://mcp.grep.app"
+  },
   "mobile-mcp": {
     "args": [
       "-y",
