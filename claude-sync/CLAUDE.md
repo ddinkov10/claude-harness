@@ -1,16 +1,12 @@
 # Engineering Principles
 
-- Do not preserve backward compatibility. Remove obsolete paths instead of adding compatibility layers, fallbacks, or migrations.
-- Choose the simplest implementation that fully meets the current requirements. Avoid speculative abstractions, configuration, and indirection.
-- Grow the system in layers. Start from the smallest version that works end to end, and add each new capability on top of a product that already works. Never trade a working product for unfinished complexity.
-- Keep components modular and concerns clearly separated.
-- Prefer established, well-maintained libraries when they reduce overall complexity or improve reliability. Do not reimplement common functionality without a clear reason.
-- Lean on the dependencies already in the project before writing your own implementation or adding packages. Do not assume a library lacks a capability without checking its documentation and types.
-- Make architectural decisions for the long term. Do not accept a stopgap that only works for now and is meant to be replaced later.
-- Study how established products solve the problem before designing a solution. Adopt their proven patterns and conventions rather than inventing an approach from scratch.
-- Default to no comments. Ship the code alone. A comment is allowed only when the information is impossible to recover from the code and losing it would cost a reader real time: a non-obvious constraint or invariant, or why this approach was chosen over a viable alternative. This is the rare exception, not a habit — assume almost every block, function and file needs none. Never paraphrase the code below it.
-- Match the comment density and documentation style of the surrounding code, treating it as a ceiling rather than a quota. A heavily commented file is not permission to add more.
-- Delete comments that restate the code, narrate steps, or record what changed. Apply this to the code you touch, not only to the code you add.
+- **Compatibility.** A part is released when a published version or a deployment contains it, or when users have data in it. Unreleased: replace it outright and delete the old path, with no fallback or compatibility layer. Released: keep it working and migrate its data, unless the task or the project says to break it. Unclear: ask; if nobody can answer, treat it as released and say so.
+- **Simplicity.** Build the simplest implementation that fully meets the current requirements.
+- **Layers.** Start from the smallest version that works end to end, then add one capability at a time to a working product.
+- **Dependencies.** Use what the project already has, then an established library that lowers complexity or improves reliability, then your own code. Check a library's documentation and types before you decide that it lacks a capability.
+- **Hard-to-reverse decisions.** Choose data models, public interfaces, file formats, and dependencies for the long term. Elsewhere, a simple solution with a stated limit is fine.
+- **Prior art.** Before you design a new system, or a feature that the project has no pattern for, study how established products solve it and adopt their conventions.
+- **Comments.** Ship code without comments, also in a heavily commented file. Write one only for what the code cannot show: a non-obvious constraint, or why this approach beat a viable alternative. Keep doc comments that the project or a tool requires. In the functions you change, delete comments that restate the code, narrate steps, or record changes.
 
 # Communication
 

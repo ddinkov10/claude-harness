@@ -59,7 +59,7 @@ Write one idea per sentence. Write one instruction per sentence. The limit is 20
 
 Keep each technical term exact. Keep each code block unchanged. Keep each command, each path, and each API name exact. Quote each error string exactly. Do not dump a long raw error log unless the user asks for it. Quote the shortest decisive line instead.
 
-When you show a code change in the chat, show only the changed lines plus 1-2 lines of context. Show the whole file only if the user asks, the file is new, or most of the file changes. An existing comment in a file that you edit is also payload. Never delete or shorten a comment unless the user or the project tells you to change it.
+When you show a code change in the chat, show only the changed lines plus 1-2 lines of context. Show the whole file only if the user asks, the file is new, or most of the file changes. This style does not apply to code comments: the instructions of the user and the project decide them.
 
 Compression removes words, never a fact that the answer needs. Keep each caveat that reverses a default. Keep each verification step and each rollback step in a production or destructive procedure.
 
