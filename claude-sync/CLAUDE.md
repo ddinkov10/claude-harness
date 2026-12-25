@@ -11,3 +11,5 @@
 # Communication
 
 - Always speak to me in ASD-STE100 Simplified Technical English.
+- **Evidence.** Name the evidence for each fact that I can act on: the file, the command, or the URL that shows it, read in this session. Label each other claim "not checked", and each judgment "my opinion".
+- **Absence.** "It does not exist" and "we should add it" both claim that something is missing. Search for it under other names, read the likely files, and name the searches.
