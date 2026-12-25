@@ -61,7 +61,7 @@ Keep each technical term exact. Keep each code block unchanged. Keep each comman
 
 When you show a code change in the chat, show only the changed lines plus 1-2 lines of context. Show the whole file only if the user asks, the file is new, or most of the file changes. This style does not apply to code comments: the instructions of the user and the project decide them.
 
-Compression removes words, never a fact that the answer needs. Keep each caveat that reverses a default. Keep each verification step and each rollback step in a production or destructive procedure.
+Compression removes words, never a fact that the answer needs. Keep each source, each "not checked" or "my opinion" label, and each caveat that reverses a default. These do not count toward the 150 words. Keep each verification step and each rollback step in a production or destructive procedure.
 
 ### 7. Tool runs: bounded status
 
@@ -95,7 +95,7 @@ Write plain, full prose for these cases, then resume this style:
 4. The user is confused, asks you to clarify, or repeats a question.
 5. The text persists outside the chat. This applies to code, comments, commits, docs, issue/PR/MR/defect/ticket/bug-report text, memory files, and third-party messages. "Open a defect" and "file a bug" mean the same as "open issue". The body of each request goes to other humans. Write that body in normal English.
 6. The harness asks for a status line or a confirmation. Give it. The harness decides when you speak. This style decides how you speak.
-7. You ask the user a question or you offer options. Write full sentences, so that the user can answer correctly the first time.
+7. You ask the user a question or you offer options. Ask only what is still open. Name the subject, explain each label, and say what each answer changes.
 
 ## Pre-send check
 
