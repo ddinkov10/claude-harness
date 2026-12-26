@@ -58,8 +58,13 @@ install_celetis() {
         git clone -q --branch "$ref" https://github.com/ddinkov10/celetis.git "$tmp/celetis" &&
         floor=$(sed -n "s/^export const bunFloor = '\(.*\)';/\1/p" "$tmp/celetis/engine/lib/config/core.ts") &&
         { bun -e "process.exit(Bun.semver.satisfies(Bun.version, '>=$floor') ? 0 : 1)" 2>/dev/null || install_bun "$floor"; } &&
-        bun install --cwd="$tmp/celetis/engine" --frozen-lockfile --production --ignore-scripts &&
-        BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 DO_NOT_TRACK=1 bun --no-env-file --no-install --config=/dev/null --no-macros "$tmp/celetis/engine/celetis" install &&
+        if [[ $ref == v[0-9]* ]]; then
+            # The engine refuses to install from a clone of a tag. $tmp keeps the bunfig.toml of the project out.
+            (cd "$tmp" && DO_NOT_TRACK=1 bunx "celetis@${ref#v}" install)
+        else
+            bun install --cwd="$tmp/celetis/engine" --frozen-lockfile --production --ignore-scripts &&
+                BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 DO_NOT_TRACK=1 bun --no-env-file --no-install --config=/dev/null --no-macros "$tmp/celetis/engine/celetis" install
+        fi &&
         ln -sf "$HOME/.local/bin/celetis" /usr/local/bin/celetis
     status=$?
     rm -rf "$tmp"
@@ -68,6 +73,12 @@ install_celetis() {
 claude plugin marketplace update celetis </dev/null || echo "warning: could not update marketplace celetis"
 claude plugin update celetis@celetis </dev/null || echo "warning: could not update celetis@celetis"
 install_celetis || echo "warning: could not install the celetis engine"
+
+# In a checkout of Celetis itself, this mark makes `celetis` run the engine of
+# the checkout, because the pinned release can be too old for its config.
+if [[ "$(git -C "${CLAUDE_PROJECT_DIR:-/}" remote get-url origin 2>/dev/null)" =~ ^https://github\.com/ddinkov10/celetis(\.git)?$ ]]; then
+    git config --global --replace-all celetis.source "$CLAUDE_PROJECT_DIR"
+fi
 
 # A cloud session does not install the plugins that the repo's own settings
 # enable. CLAUDE_PROJECT_DIR is set only when this runs as the hook.
