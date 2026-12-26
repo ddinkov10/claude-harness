@@ -79,9 +79,13 @@ install_celetis || echo "warning: could not install the celetis engine"
 
 # In a checkout of Celetis itself, this mark makes `celetis` run the engine of
 # the checkout, because the pinned release can be too old for its config.
-if [[ "$(git -C "${CLAUDE_PROJECT_DIR:-/}" remote get-url origin 2>/dev/null)" =~ ^https://github\.com/ddinkov10/celetis(\.git)?$ ]]; then
-    git config --global --replace-all celetis.source "$CLAUDE_PROJECT_DIR"
-fi
+# A project thread starts in /home/user, one level above the checkout.
+for dir in "${CLAUDE_PROJECT_DIR:-/}" /home/user/celetis; do
+    if [[ "$(git -C "$dir" remote get-url origin 2>/dev/null)" =~ ^https://github\.com/ddinkov10/celetis(\.git)?$ ]]; then
+        git config --global --replace-all celetis.source "$dir"
+        break
+    fi
+done
 
 # A cloud session does not install the plugins that the repo's own settings
 # enable. CLAUDE_PROJECT_DIR is set only when this runs as the hook.
