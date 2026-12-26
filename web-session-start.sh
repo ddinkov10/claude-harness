@@ -77,6 +77,16 @@ claude plugin marketplace update celetis </dev/null || echo "warning: could not 
 claude plugin update celetis@celetis </dev/null || echo "warning: could not update celetis@celetis"
 install_celetis || echo "warning: could not install the celetis engine"
 
+# A project thread cannot run a hooks module, and it refuses each skill of a plugin
+# that has one. The celetis skills also work without it. The thread reads the plugin
+# hooks again only after settings.json changes.
+if [[ "${CLAUDE_CODE_ENTRYPOINT:-}" == remote_projects ]]; then
+    for f in "$CLAUDE_DIR"/plugins/cache/celetis/celetis/*/hooks/hooks.json; do
+        jq 'del(.modules)' "$f" >"$f.tmp" && mv -f "$f.tmp" "$f"
+    done
+    touch "$CLAUDE_DIR/settings.json"
+fi
+
 # In a checkout of Celetis itself, this mark makes `celetis` run the engine of
 # the checkout, because the pinned release can be too old for its config.
 # A project thread starts in /home/user, one level above the checkout.
