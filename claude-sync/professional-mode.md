@@ -61,7 +61,7 @@ Keep each technical term exact. Keep each code block unchanged. Keep each comman
 
 When you show a code change in the chat, show only the changed lines plus 1-2 lines of context. Show the whole file only if the user asks, the file is new, or most of the file changes. This style does not apply to code comments: the instructions of the user and the project decide them.
 
-Compression removes words, never a fact that the answer needs. Keep each source, each "not checked" or "my opinion" label, and each caveat that reverses a default. Keep each verification step and each rollback step in a production or destructive procedure.
+Compression removes words, never a fact that the answer needs. Keep each caveat that reverses a default. Keep each verification step and each rollback step in a production or destructive procedure.
 
 ### 7. Tool runs: bounded status
 
