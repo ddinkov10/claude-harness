@@ -14,7 +14,10 @@ mkdir -p "$CLAUDE_DIR"
 exec >>"$CLAUDE_DIR/plugin-bootstrap.log" 2>&1
 echo "=== web-session-start $(date -u +%FT%TZ) ==="
 
+# The snapshot can hold an older copy of this script, and bash would finish that copy.
+before=$(git -C "$HARNESS" rev-parse HEAD)
 git -C "$HARNESS" pull -q
+if [[ "$(git -C "$HARNESS" rev-parse HEAD)" != "$before" ]]; then exec "$HARNESS/web-session-start.sh"; fi
 
 cat "$SYNC/CLAUDE.md" "$SYNC/professional-mode.md" "$SYNC/superdinq-mode.md" >"$CLAUDE_DIR/CLAUDE.md"
 cp -rf "$SYNC/skills" "$CLAUDE_DIR/"
