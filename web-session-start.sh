@@ -45,21 +45,23 @@ jq --arg hook "$HARNESS/web-session-start.sh" '
 # so each session start moves both to the head of that ref.
 install_bun() {
     local version=$1 dest tmp status
-    dest=$(command -v bun || echo /usr/local/bin/bun)
+    dest=$(readlink -f "$(command -v bun || echo /usr/local/bin/bun)")
     tmp=$(mktemp -d) &&
         curl -fsSL -o "$tmp/bun.zip" "https://github.com/oven-sh/bun/releases/download/bun-v$version/bun-linux-x64.zip" &&
         python3 -m zipfile -e "$tmp/bun.zip" "$tmp" &&
-        install -m 755 "$tmp/bun-linux-x64/bun" "$dest"
+        install -m 755 "$tmp/bun-linux-x64/bun" "$dest.new" &&
+        mv -f "$dest.new" "$dest"
     status=$?
     rm -rf "$tmp"
     return $status
 }
+bun_floor() { sed -n "s/^export const bunFloor = '\(.*\)';/\1/p" "$1/engine/lib/config/core.ts"; }
 install_celetis() {
     local ref floor tmp status
     ref=$(jq -r '.extraKnownMarketplaces.celetis.source.ref // "main"' "$SYNC/settings.json")
     tmp=$(mktemp -d "$HOME/.celetis-install.XXXXXX") &&
         git clone -q --branch "$ref" https://github.com/ddinkov10/celetis.git "$tmp/celetis" &&
-        floor=$(sed -n "s/^export const bunFloor = '\(.*\)';/\1/p" "$tmp/celetis/engine/lib/config/core.ts") &&
+        floor=$(bun_floor "$tmp/celetis") &&
         { bun -e "process.exit(Bun.semver.satisfies(Bun.version, '>=$floor') ? 0 : 1)" 2>/dev/null || install_bun "$floor"; } &&
         if [[ $ref == v[0-9]* ]]; then
             # The engine refuses to install from a clone of a tag. $tmp keeps the bunfig.toml of the project out.
@@ -93,6 +95,13 @@ fi
 for dir in "${CLAUDE_PROJECT_DIR:-/}" /home/user/celetis; do
     if [[ "$(git -C "$dir" remote get-url origin 2>/dev/null)" =~ ^https://github\.com/ddinkov10/celetis(\.git)?$ ]]; then
         git config --global --replace-all celetis.source "$dir"
+        # The verify gate needs origin/HEAD, which a cloud clone lacks, and its build
+        # job accepts only the exact Bun version that the checkout names.
+        git -C "$dir" remote set-head origin --auto || echo "warning: could not set origin/HEAD in $dir"
+        pinned=$(bun_floor "$dir") || true
+        if [[ -n "$pinned" && "$(bun --version)" != "$pinned" ]]; then
+            install_bun "$pinned" || echo "warning: could not install Bun $pinned"
+        fi
         break
     fi
 done

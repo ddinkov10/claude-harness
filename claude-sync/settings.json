@@ -377,7 +377,6 @@
   "enabledPlugins": {
     "playwright@claude-plugins-official": false,
     "context7@claude-plugins-official": true,
-    "dinq-harness@dinq": false,
     "superpowers@superpowers-marketplace": true,
     "visual-explainer@visual-explainer-marketplace": true,
     "celetis@celetis": true,
@@ -388,12 +387,6 @@
       "source": {
         "source": "github",
         "repo": "anthropics/claude-plugins-official"
-      }
-    },
-    "dinq": {
-      "source": {
-        "source": "github",
-        "repo": "ddinkov10/dinq-harness"
       }
     },
     "superpowers-marketplace": {
