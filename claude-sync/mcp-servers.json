@@ -18,22 +18,18 @@
   },
   "playwright": {
     "args": [
-      "-y",
-      "@playwright/mcp@latest",
       "--isolated",
       "--headless"
     ],
-    "command": "npx",
+    "command": "playwright-mcp",
     "env": {},
     "type": "stdio"
   },
   "playwright-window": {
     "args": [
-      "-y",
-      "@playwright/mcp@latest",
       "--isolated"
     ],
-    "command": "npx",
+    "command": "playwright-mcp",
     "env": {},
     "type": "stdio"
   }
