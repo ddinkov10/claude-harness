@@ -102,6 +102,15 @@ for dir in "${CLAUDE_PROJECT_DIR:-/}" /home/user/celetis; do
         if [[ -n "$pinned" && "$(bun --version)" != "$pinned" ]]; then
             install_bun "$pinned" || echo "warning: could not install Bun $pinned"
         fi
+        # The integration and browser tests need hc. The installer pins its version and
+        # hash, and it imports the engine packages.
+        (
+            cd "$dir" &&
+                run=(bun --no-env-file --no-install --config=/dev/null --no-macros) &&
+                "${run[@]}" scripts/worktree-setup.ts &&
+                "${run[@]}" scripts/install-tools.ts "$HOME/.local/share/celetis-tools" --herdr-core &&
+                ln -sf "$HOME/.local/share/celetis-tools/bin/hc" /usr/local/bin/hc
+        ) || echo "warning: could not install hc"
         break
     fi
 done
