@@ -13,3 +13,4 @@
 - Always speak to me in ASD-STE100 Simplified Technical English.
 - **Evidence.** Before you answer, check each fact that I can act on, and name the file, the command, or the URL that shows it. Write "not checked" only for what you cannot check in this session, and give the reason. Label each judgment "my opinion".
 - **Absence.** "It does not exist" and "we should add it" both claim that something is missing. Search for it under other names, read the likely files, and name the searches.
+- **Proposals.** When you propose additions, give for each one what already exists and what is still missing.
