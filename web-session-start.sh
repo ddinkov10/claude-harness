@@ -1,66 +1,118 @@
 #!/usr/bin/env bash
-# SessionStart hook for Claude Code on the web. The environment setup script
-# clones this repo to /opt/claude-harness and runs this script once; the
-# settings.json it writes runs it again at every session start, so config and
-# plugins added to the repo after the environment snapshot was built still land.
-# Output goes to the log only: hook stdout would enter the session context.
+# Prepares a Claude Code cloud container for the session that it runs. The setup
+# script of the environment runs this script, and settings.json then runs it again
+# as the SessionStart hook, because a snapshot can be some days old.
+# README.md, "Claude Code on the web", gives the result for each kind of session.
+# All output goes to the log: hook stdout would enter the session context.
 set -euo pipefail
 
 HARNESS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SYNC="$HARNESS/claude-sync"
 CLAUDE_DIR="$HOME/.claude"
+SETTINGS="$CLAUDE_DIR/web-settings.json"
 
 mkdir -p "$CLAUDE_DIR"
 exec >>"$CLAUDE_DIR/plugin-bootstrap.log" 2>&1
-echo "=== web-session-start $(date -u +%FT%TZ) ==="
 
-# The snapshot can hold an older copy of this script, and bash would finish that copy.
+warn() { echo "warning: $*"; }
+
+# --- What runs this script, and for which session ---
+
+# Only a hook has CLAUDE_PROJECT_DIR, and its input names the event. The update
+# below passes the event on, because stdin can be read only once.
+if [[ -n "${1:-}" ]]; then
+    event=$1
+elif [[ -n "${CLAUDE_PROJECT_DIR:-}" ]]; then
+    event=$(jq -r '.source // empty') || true
+    event=${event:-startup}
+else
+    event=setup
+fi
+exec </dev/null
+echo "=== web-session-start $event $(date -u +%FT%TZ) ==="
+
+# The container is ready already. A second run could move the celetis plugin to
+# another version, and a session then refuses the skills that it listed.
+case $event in resume | clear | compact) exit 0 ;; esac
+
 before=$(git -C "$HARNESS" rev-parse HEAD)
 git -C "$HARNESS" pull -q
-if [[ "$(git -C "$HARNESS" rev-parse HEAD)" != "$before" ]]; then exec "$HARNESS/web-session-start.sh"; fi
+if [[ "$(git -C "$HARNESS" rev-parse HEAD)" != "$before" ]]; then exec "$HARNESS/web-session-start.sh" "$event"; fi
 
-cat "$SYNC/CLAUDE.md" "$SYNC/professional-mode.md" "$SYNC/superdinq-mode.md" >"$CLAUDE_DIR/CLAUDE.md"
-cp -rf "$SYNC/skills" "$CLAUDE_DIR/"
-if [[ -d "$SYNC/agents" ]]; then cp -rf "$SYNC/agents" "$CLAUDE_DIR/"; fi
+# A bare session starts in its repo. A project thread and the setup script start in
+# the folder that holds the repos.
+start_dir=${CLAUDE_PROJECT_DIR:-$PWD}
+repos=()
+celetis_checkout=
+for dir in "$start_dir" "$start_dir"/*/; do
+    dir=${dir%/}
+    origin=$(git -C "$dir" remote get-url origin 2>/dev/null) || continue
+    repos+=("$dir")
+    if [[ "$origin" =~ ^https://github\.com/ddinkov10/celetis(\.git)?$ ]]; then celetis_checkout=$dir; fi
+    if [[ "$dir" == "$start_dir" ]]; then break; fi
+done
 
-[[ -s "$HOME/.claude.json" ]] || echo '{}' >"$HOME/.claude.json"
-jq --slurpfile s "$SYNC/mcp-servers.json" '.mcpServers = $s[0]' "$HOME/.claude.json" >"$HOME/.claude.json.tmp"
-mv -f "$HOME/.claude.json.tmp" "$HOME/.claude.json"
+# Only a hook sees the entrypoint. The setup script sees the shared folder of the
+# project, which only the container of a thread mounts.
+session=bare
+if [[ "${CLAUDE_CODE_ENTRYPOINT:-}" == remote_projects ]] || mountpoint -q /mnt/project-files/; then session=thread; fi
 
-# The synced hooks drive the local claude-sync loop and the mode banners; on the
-# web this script is the sync, and the modes are appended to CLAUDE.md above.
-# The celetis land allow lives in each product's untracked settings.local.json,
-# which a cloud clone lacks.
-# `claude plugin install` below rewrites enabledPlugins, so settings go first.
-jq --arg hook "$HARNESS/web-session-start.sh" '
-    del(.statusLine)
-    | .hooks = {SessionStart: [{matcher: "", hooks: [{type: "command", command: $hook, timeout: 120}]}]}
-    | .permissions.allow = ((.permissions.allow // []) + ["Bash(celetis --agent claude land *)"] | unique)
-' "$SYNC/settings.json" >"$CLAUDE_DIR/settings.json"
+# Work on Celetis uses its main, not the pinned release. A bare session reads the
+# plugin of the checkout through CLAUDE_CODE_PLUGIN_DIRS. A thread ignores that
+# variable, so it installs the plugin and the engine from main. The snapshot of a
+# bare session can later serve another repo, so what it installs is always the release.
+celetis_ref=
+if [[ $session == thread && -n "$celetis_checkout" ]]; then celetis_ref=main; fi
+echo "session: $session; repos: ${repos[*]:-none}; celetis checkout: ${celetis_checkout:-none}"
 
-"$HARNESS/install-plugins.sh"
+tmp=$(mktemp -d "$HOME/.web-session-start.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
 
-# The celetis plugin runs the engine, so the engine takes the ref of the
-# plugin's marketplace. The setup script runs only when the snapshot is built,
-# so each session start moves both to the head of that ref.
+# --- The steps ---
+
+write_config() {
+    cat "$SYNC/CLAUDE.md" "$SYNC/professional-mode.md" "$SYNC/superdinq-mode.md" >"$CLAUDE_DIR/CLAUDE.md"
+    cp -rf "$SYNC/skills" "$SYNC/agents" "$CLAUDE_DIR/"
+
+    [[ -s "$HOME/.claude.json" ]] || echo '{}' >"$HOME/.claude.json"
+    jq --slurpfile s "$SYNC/mcp-servers.json" '.mcpServers = $s[0]' "$HOME/.claude.json" >"$tmp/claude.json"
+    mv -f "$tmp/claude.json" "$HOME/.claude.json"
+
+    # The synced hooks and the status line serve the local machines. The land allow is
+    # in the untracked settings.local.json of each product, which a clone lacks.
+    jq --arg hook "$HARNESS/web-session-start.sh" --arg session "$session" --arg ref "$celetis_ref" '
+        del(.statusLine)
+        | .hooks = {SessionStart: [{matcher: "", hooks: [{type: "command", command: $hook, timeout: 120}]}]}
+        | .permissions.allow = ((.permissions.allow // []) + ["Bash(celetis --agent claude land *)"] | unique)
+        | if $ref != "" then .extraKnownMarketplaces.celetis.source.ref = $ref else . end
+        | if $session == "bare" then .env.CLAUDE_CODE_PLUGIN_DIRS = "/home/user/celetis/plugins/celetis" else . end
+    ' "$SYNC/settings.json" >"$SETTINGS"
+    # `claude plugin` rewrites settings.json, so the later steps read $SETTINGS.
+    cp -f "$SETTINGS" "$CLAUDE_DIR/settings.json"
+}
+
+install_plugins() {
+    "$HARNESS/install-plugins.sh" "$SETTINGS"
+    # An old snapshot holds an old celetis; `plugin install` does not update it.
+    claude plugin marketplace update celetis || warn "could not update marketplace celetis"
+    claude plugin update celetis@celetis || warn "could not update celetis@celetis"
+}
+
+bun_floor() { sed -n "s/^export const bunFloor = '\(.*\)';/\1/p" "$1/engine/lib/config/core.ts"; }
 install_bun() {
-    local version=$1 dest tmp status
+    local dest
     dest=$(readlink -f "$(command -v bun || echo /usr/local/bin/bun)")
-    tmp=$(mktemp -d) &&
-        curl -fsSL -o "$tmp/bun.zip" "https://github.com/oven-sh/bun/releases/download/bun-v$version/bun-linux-x64.zip" &&
+    curl -fsSL -o "$tmp/bun.zip" "https://github.com/oven-sh/bun/releases/download/bun-v$1/bun-linux-x64.zip" &&
         python3 -m zipfile -e "$tmp/bun.zip" "$tmp" &&
         install -m 755 "$tmp/bun-linux-x64/bun" "$dest.new" &&
         mv -f "$dest.new" "$dest"
-    status=$?
-    rm -rf "$tmp"
-    return $status
 }
-bun_floor() { sed -n "s/^export const bunFloor = '\(.*\)';/\1/p" "$1/engine/lib/config/core.ts"; }
-install_celetis() {
-    local ref floor tmp status
-    ref=$(jq -r '.extraKnownMarketplaces.celetis.source.ref // "main"' "$SYNC/settings.json")
-    tmp=$(mktemp -d "$HOME/.celetis-install.XXXXXX") &&
-        git clone -q --branch "$ref" https://github.com/ddinkov10/celetis.git "$tmp/celetis" &&
+
+# The plugin runs the engine, so both come from the same ref.
+install_engine() {
+    local ref floor
+    ref=$(jq -r '.extraKnownMarketplaces.celetis.source.ref // "main"' "$SETTINGS")
+    git clone -q -c advice.detachedHead=false --branch "$ref" https://github.com/ddinkov10/celetis.git "$tmp/celetis" &&
         floor=$(bun_floor "$tmp/celetis") &&
         { bun -e "process.exit(Bun.semver.satisfies(Bun.version, '>=$floor') ? 0 : 1)" 2>/dev/null || install_bun "$floor"; } &&
         if [[ $ref == v[0-9]* ]]; then
@@ -71,63 +123,56 @@ install_celetis() {
                 BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 DO_NOT_TRACK=1 bun --no-env-file --no-install --config=/dev/null --no-macros "$tmp/celetis/engine/celetis" install
         fi &&
         ln -sf "$HOME/.local/bin/celetis" /usr/local/bin/celetis
-    status=$?
-    rm -rf "$tmp"
-    return $status
 }
-claude plugin marketplace update celetis </dev/null || echo "warning: could not update marketplace celetis"
-claude plugin update celetis@celetis </dev/null || echo "warning: could not update celetis@celetis"
-install_celetis || echo "warning: could not install the celetis engine"
 
 # A project thread cannot run a hooks module, and it refuses each skill of a plugin
 # that has one. The celetis skills also work without it. The thread reads the plugin
 # hooks again only after settings.json changes.
-if [[ "${CLAUDE_CODE_ENTRYPOINT:-}" == remote_projects ]]; then
-    for f in "$CLAUDE_DIR"/plugins/cache/celetis/celetis/*/hooks/hooks.json; do
-        jq 'del(.modules)' "$f" >"$f.tmp" && mv -f "$f.tmp" "$f"
+drop_hooks_module() {
+    local file
+    for file in "$CLAUDE_DIR"/plugins/cache/celetis/celetis/*/hooks/hooks.json; do
+        jq 'del(.modules)' "$file" >"$tmp/hooks.json" && mv -f "$tmp/hooks.json" "$file"
     done
     touch "$CLAUDE_DIR/settings.json"
-fi
+}
 
-# In a checkout of Celetis itself, this mark makes `celetis` run the engine of
-# the checkout, because the pinned release can be too old for its config.
-# A project thread starts in /home/user, one level above the checkout.
-for dir in "${CLAUDE_PROJECT_DIR:-/}" /home/user/celetis; do
-    if [[ "$(git -C "$dir" remote get-url origin 2>/dev/null)" =~ ^https://github\.com/ddinkov10/celetis(\.git)?$ ]]; then
-        git config --global --replace-all celetis.source "$dir"
-        # The verify gate needs origin/HEAD, which a cloud clone lacks, and its build
-        # job accepts only the exact Bun version that the checkout names.
-        git -C "$dir" remote set-head origin --auto || echo "warning: could not set origin/HEAD in $dir"
-        pinned=$(bun_floor "$dir") || true
-        if [[ -n "$pinned" && "$(bun --version)" != "$pinned" ]]; then
-            install_bun "$pinned" || echo "warning: could not install Bun $pinned"
-        fi
-        # The integration and browser tests need hc. The installer pins its version and
-        # hash, and it imports the engine packages.
-        (
-            cd "$dir" &&
-                run=(bun --no-env-file --no-install --config=/dev/null --no-macros) &&
-                "${run[@]}" scripts/worktree-setup.ts &&
-                "${run[@]}" scripts/install-tools.ts "$HOME/.local/share/celetis-tools" --herdr-core &&
-                ln -sf "$HOME/.local/share/celetis-tools/bin/hc" /usr/local/bin/hc
-        ) || echo "warning: could not install hc"
-        break
-    fi
-done
+# What the verify gate and the tests of Celetis need: the mark that makes `celetis`
+# run the engine of the checkout, origin/HEAD, the exact Bun version of the checkout,
+# the engine packages, actionlint, and hc.
+prepare_celetis_checkout() {
+    local tools="$HOME/.local/share/celetis-tools" bun_version
+    local run=(bun --no-env-file --no-install --config=/dev/null --no-macros)
+    git config --global --replace-all celetis.source "$celetis_checkout"
+    git -C "$celetis_checkout" remote set-head origin --auto || warn "could not set origin/HEAD"
+    bun_version=$(bun_floor "$celetis_checkout")
+    [[ "$(bun --version)" == "$bun_version" ]] || install_bun "$bun_version" || warn "could not install Bun $bun_version"
+    (cd "$celetis_checkout" &&
+        "${run[@]}" scripts/worktree-setup.ts &&
+        "${run[@]}" scripts/install-tools.ts "$tools" --herdr-core &&
+        ln -sf "$tools/bin/actionlint" "$tools/bin/hc" /usr/local/bin/) || warn "could not install the tools of the checkout"
+}
 
-# A cloud session does not install the plugins that the repo's own settings
-# enable. CLAUDE_PROJECT_DIR is set only when this runs as the hook.
-PROJECT_SETTINGS="${CLAUDE_PROJECT_DIR:-}/.claude/settings.json"
-if [[ -n "${CLAUDE_PROJECT_DIR:-}" && -f "$PROJECT_SETTINGS" ]]; then
-    echo "== Project plugins: $PROJECT_SETTINGS =="
-    # </dev/null: the CLI must not read the remaining names from the loop's pipe.
-    jq -r '.extraKnownMarketplaces // {} | .[].source | .repo // .url // empty' "$PROJECT_SETTINGS" |
-        while IFS= read -r m; do
-            claude plugin marketplace add "$m" </dev/null || echo "warning: could not add marketplace $m"
-        done
-    jq -r '.enabledPlugins // {} | to_entries[] | select(.value == true) | .key' "$PROJECT_SETTINGS" |
-        while IFS= read -r p; do
-            claude plugin install "$p" --scope user </dev/null || echo "warning: could not install $p"
-        done
+# A cloud session does not install the plugins that the settings of a repo enable.
+install_repo_plugins() {
+    local settings=$1/.claude/settings.json name
+    [[ -f "$settings" ]] || return 0
+    for name in $(jq -r '.extraKnownMarketplaces // {} | .[].source | .repo // .url // empty' "$settings"); do
+        claude plugin marketplace add "$name" || warn "could not add marketplace $name"
+    done
+    for name in $(jq -r '.enabledPlugins // {} | to_entries[] | select(.value == true) | .key' "$settings"); do
+        claude plugin install "$name" --scope user || warn "could not install $name"
+    done
+}
+
+# --- The setup ---
+
+write_config
+install_plugins
+install_engine || warn "could not install the celetis engine"
+if [[ -n "$celetis_checkout" ]]; then prepare_celetis_checkout; fi
+# The snapshot of a bare session can later serve another repo.
+if [[ $session == thread || $event != setup ]]; then
+    for repo in "${repos[@]}"; do install_repo_plugins "$repo"; done
 fi
+if [[ $session == thread ]]; then drop_hooks_module; fi
 echo "=== done $(date -u +%FT%TZ) ==="

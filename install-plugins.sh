@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Register every marketplace declared in claude-sync/settings.json, then install
+# Register every marketplace declared in claude-sync/settings.json (or in the
+# settings file given as $1), then install
 # every plugin in claude-sync/plugins.list and disable each one settings.json
 # sets to false. Idempotent: the CLI commands are no-ops when already done. A
 # failure is only a warning so that one unreachable marketplace (a private repo
@@ -7,7 +8,7 @@
 set -uo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-SETTINGS="$SCRIPT_DIR/claude-sync/settings.json"
+SETTINGS="${1:-$SCRIPT_DIR/claude-sync/settings.json}"
 PLUGINS_LIST="$SCRIPT_DIR/claude-sync/plugins.list"
 
 command -v jq >/dev/null || { echo "error: jq is required" >&2; exit 1; }

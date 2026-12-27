@@ -95,7 +95,20 @@ git clone https://github.com/ddinkov10/claude-harness.git /opt/claude-harness
 /opt/claude-harness/web-session-start.sh
 ```
 
-`web-session-start.sh` pulls the repo, writes `~/.claude/CLAUDE.md` (with both mode files appended), `skills/`, `agents/`, and a `settings.json` whose only hook runs the script itself again at every session start. It then runs `install-plugins.sh`, so a marketplace or plugin added to the repo after the environment snapshot was built is still installed. At each session start it also installs the plugins (and their marketplaces) that the session's own repo enables in its `.claude/settings.json`, because a cloud session does not install them; a project needs no cloud hook of its own. It installs the `celetis` engine at the ref of the `celetis` marketplace in `settings.json`: a release tag from npm, a branch from Git. If the session starts in a checkout of `ddinkov10/celetis`, or has one at `/home/user/celetis`, it also sets the global Git config `celetis.source` to that folder, so `celetis` runs the engine of that checkout, sets `origin/HEAD` there, and installs the exact Bun version that the checkout names, because the verify gate needs both. There it also installs the engine packages and the pinned `hc`, because the integration and browser tests need them. In a project thread it also removes the hooks module of the installed `celetis` plugin, because a thread refuses every skill of a plugin that has one. It logs to `~/.claude/plugin-bootstrap.log` and prints nothing.
+`web-session-start.sh` finds out what runs it (the setup script, or the SessionStart hook that it writes into `settings.json`), what kind of session the container has, and which repos are in it. Then it sets up the container:
+
+| Session | The `celetis` plugin and engine |
+| --- | --- |
+| Project thread with a checkout of `ddinkov10/celetis` | Both installed from `main`. |
+| Bare session in a checkout of `ddinkov10/celetis` | The plugin of the checkout, through `CLAUDE_CODE_PLUGIN_DIRS`, and the engine of the checkout, through `celetis.source`. |
+| Any other session | Both from the release that `settings.json` pins. |
+
+- **Each session** gets `~/.claude/CLAUDE.md` (with both mode files appended), `skills/`, `agents/`, the MCP servers, `settings.json`, the plugins of `plugins.list`, and the plugins that its repos enable in `.claude/settings.json`. A project needs no cloud hook of its own.
+- **A checkout of Celetis** also gets the Git mark `celetis.source`, `origin/HEAD`, the exact Bun version that it names, the engine packages, `actionlint`, and `hc`. Its verify gate and its tests need them.
+- **A project thread** cannot run a hooks module and refuses every skill of a plugin that has one, so the script removes that module from the installed `celetis` plugin.
+- **A resume, a clear, or a compaction** changes nothing. A session refuses the skills of a plugin that moves to another version after the session listed it.
+
+The environment needs no variable for this. The script logs to `~/.claude/plugin-bootstrap.log` and prints nothing.
 
 The environment snapshot rebuilds on its own when the setup script or allowed network hosts change, and about every 7 days; until then, the hook adds new skills but never removes deleted ones. A private marketplace needs a git credential in the container; without one its add fails with a warning and the rest still install.
 
