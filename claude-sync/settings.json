@@ -172,7 +172,7 @@
             "type": "command",
             "command": "[ ! -f \"$HOME/.claude/hooks/check-answer.py\" ] || \"$(command -v python || command -v python3)\" \"$HOME/.claude/hooks/check-answer.py\"",
             "timeout": 270,
-            "statusMessage": "Checking the answer"
+            "asyncRewake": true
           }
         ]
       }

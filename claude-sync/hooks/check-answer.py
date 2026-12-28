@@ -20,17 +20,22 @@ Try to prove the answer wrong before the person reads it. Do not trust its sourc
 2. For each step, fix, or change that the answer gives to the person, find whether the project already does it, already has it, or already plans it.
 3. Look for a fact that the answer leaves out and that would change what the person does.
 
+Send all searches and reads that do not depend on each other together, in one step.
+
 Report only what you proved. Reply with only a JSON array, [] when you found nothing: [{"quote":"the words of the answer, or \\"missing\\"","truth":"one or two sentences","proof":"path:line, command, or issue"}]"""
-FIX = """An independent reader tried to prove your last reply wrong. Its findings are below. It can be wrong too, so check each finding in the source. Correct the reply where the finding is true, and keep it where the finding is not. Change no file and run no action in this step: when a finding shows a fault in your work, say so in the reply.
+FIX = """An independent reader tried to prove your reply to this message wrong: "%s"
+
+Its findings are below. It can be wrong too, so check each finding in the source. Change no file and run no action for this check: when a finding shows a fault in your work, say so.
 
 %s
 
-When a finding is true, write the complete corrected reply again. Start it with one line that says what you corrected. When no finding is true, reply with one line that says that the check found no error."""
+The person has already read your reply. When a finding is true, write only the correction: what was wrong or missing, and what is true, in a few short lines. When no finding is true, reply with one line that says that the check found no error."""
+FAILED = "The automatic check of your last reply failed (%s). Tell the person in one line that the reply was not checked."
 
 
-def out(**fields):
-    print(json.dumps(fields))
-    sys.exit(0)
+def wake(text):
+    sys.stderr.buffer.write(text.encode("utf-8"))
+    sys.exit(2)
 
 
 def project_changed(cwd, since):
@@ -104,7 +109,7 @@ def main():
                 file.write(child_settings())
             run = subprocess.run(
                 [shutil.which("claude") or "claude", "-p", "--output-format", "json", "--model", "claude-opus-5-6",
-                 "--effort", "medium", "--no-session-persistence", "--strict-mcp-config",
+                 "--effort", "low", "--no-session-persistence", "--strict-mcp-config",
                  "--setting-sources", "project,local", "--settings", settings, "--tools", "Read,Grep,Glob,Bash"],
                 input=prompt, capture_output=True, encoding="utf-8", errors="replace", timeout=TIMEOUT, cwd=data.get("cwd"),
                 env={**os.environ, "CHECK_ANSWER_CHILD": "1"}, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -122,10 +127,9 @@ def main():
         with open(os.environ["CHECK_ANSWER_LOG"], "a", encoding="utf-8") as file:
             file.write(json.dumps({**log, "seconds": round(time.time() - start), "findings": lines, "reply": reply}) + "\n")
     if lines is None:
-        out(systemMessage="This answer was not checked: the checker failed (%s)." % log["error"].split(":")[0])
-    if not lines:
-        out(systemMessage="Checked by a second agent: no error found.")
-    out(decision="block", reason=FIX % "\n".join(lines))
+        wake(FAILED % log["error"].split(":")[0])
+    if lines:
+        wake(FIX % (turns[-1]["user"][:200].replace("\n", " "), "\n".join(lines)))
 
 
 main()
