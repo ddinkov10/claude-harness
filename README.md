@@ -1,6 +1,6 @@
 # claude-harness
 
-Claude Code harness synced across machines via claude-sync (git mode) — installed from our **private fork** [ddinkov10/claude-sync](https://github.com/ddinkov10/claude-sync) of [baptisterajaut/claude-sync](https://github.com/baptisterajaut/claude-sync), which carries Windows/MSYS fixes upstream lacks. Synced content lives in [`claude-sync/`](claude-sync/): `CLAUDE.md`, `settings.json`, `skills/`, `statusline/`, `plugins.list`.
+Claude Code harness synced across machines via claude-sync (git mode) — installed from our **private fork** [ddinkov10/claude-sync](https://github.com/ddinkov10/claude-sync) of [baptisterajaut/claude-sync](https://github.com/baptisterajaut/claude-sync), which carries Windows/MSYS fixes upstream lacks. Synced content lives in [`claude-sync/`](claude-sync/): `CLAUDE.md`, `settings.json`, `skills/`, `statusline/`, `hooks/check-answer.py`, `plugins.list`.
 
 ## New machine setup
 
@@ -37,6 +37,7 @@ plugins.list
 statusline/
 professional-mode.md
 superdinq-mode.md
+hooks/check-answer.py
 EOF
 
 # 5. Bootstrap: first sync (pulls harness config, including the SessionStart
@@ -47,7 +48,7 @@ EOF
 
 ### Windows
 
-claude-sync is a bash script — run everything below inside **Git Bash** (ships bash 4.4+; installed with [Git for Windows](https://gitforwindows.org)). Also install [jq](https://jqlang.github.io/jq/) and [gh](https://cli.github.com).
+claude-sync is a bash script — run everything below inside **Git Bash** (ships bash 4.4+; installed with [Git for Windows](https://gitforwindows.org)). Also install [jq](https://jqlang.github.io/jq/), [gh](https://cli.github.com), and [Python](https://www.python.org/downloads/) 3.10 or later (the hook `check-answer.py` needs it).
 
 ```bash
 # In Git Bash:
@@ -72,6 +73,7 @@ plugins.list
 statusline/
 professional-mode.md
 superdinq-mode.md
+hooks/check-answer.py
 EOF
 
 # Bootstrap: first sync, then register plugin marketplaces + install plugins
